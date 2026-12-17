@@ -1,1 +1,1 @@
-(ab|c)a*|abb|b*a|c*abb
+((c*ag+)*o+)+r|st*|(g+r|a*(t+o))

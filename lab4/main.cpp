@@ -5,6 +5,7 @@
 #include <queue>
 #include <stdexcept>
 #include <string>
+#include <variant>
 #include <vector>
 #include "Types.h"
 
@@ -107,7 +108,7 @@ std::vector<std::string> SplitConcatenation(const std::string& expr)
             unit = expr.substr(i, j - i + 1);
             i = j + 1;
         }
-        else if (c == ')' || c == '*' || c == '|')
+        else if (c == ')' || c == '*' || c == '+' || c == '|')
         {
             throw std::runtime_error("Incorrect regular expression");
         }
@@ -116,10 +117,9 @@ std::vector<std::string> SplitConcatenation(const std::string& expr)
             unit = std::string(1, c);
             ++i;
         }
-
-        while (i < expr.size() && expr[i] == '*')
+        while (i < expr.size() && (expr[i] == '*' || expr[i] == '+'))
         {
-            unit += '*';
+            unit += expr[i];
             ++i;
         }
 
@@ -132,7 +132,6 @@ std::vector<std::string> SplitConcatenation(const std::string& expr)
 TemporaryAutomaton BuildTemporary(const std::string& expr, int& stateCounter)
 {
     TemporaryAutomaton result;
-
     if (expr.empty() || expr == "e")
     {
         std::string q0 = CreateState(result, stateCounter);
@@ -191,10 +190,28 @@ TemporaryAutomaton BuildTemporary(const std::string& expr, int& stateCounter)
         std::string newStart = CreateState(result, stateCounter);
         std::string newEnd = CreateState(result, stateCounter);
 
-        AddTransition(result, newStart, sub.startState, EPSILON); 
-        AddTransition(result, sub.endState, newEnd, EPSILON);     
+        AddTransition(result, newStart, sub.startState, EPSILON);
+        AddTransition(result, sub.endState, newEnd, EPSILON);
         AddTransition(result, sub.endState, sub.startState, EPSILON);
         AddTransition(result, newStart, newEnd, EPSILON);
+
+        result.startState = newStart;
+        result.endState = newEnd;
+        return result;
+    }
+
+    if (unit.back() == '+')
+    {
+        std::string inner = unit.substr(0, unit.size() - 1);
+        TemporaryAutomaton sub = BuildTemporary(inner, stateCounter);
+        Merge(result, sub);
+
+        std::string newStart = CreateState(result, stateCounter);
+        std::string newEnd = CreateState(result, stateCounter);
+
+        AddTransition(result, newStart, sub.startState, EPSILON);
+        AddTransition(result, sub.endState, newEnd, EPSILON);
+        AddTransition(result, sub.endState, sub.startState, EPSILON);
 
         result.startState = newStart;
         result.endState = newEnd;
@@ -210,8 +227,7 @@ TemporaryAutomaton BuildTemporary(const std::string& expr, int& stateCounter)
     {
         std::string q0 = CreateState(result, stateCounter);
         std::string q1 = CreateState(result, stateCounter);
-        AddTransition(result, q0, unit, q1 == "" ? q1 : q1);
-        result.transitions.back() = MooreTransition{ q0, q1, unit };
+        AddTransition(result, q0, q1, unit);
         result.startState = q0;
         result.endState = q1;
         return result;
